@@ -64,7 +64,7 @@ export default function SettlementsPage() {
 
   // Payout account form
   const [method, setMethod] = useState<'mobile_money' | 'bank'>('mobile_money')
-  const [mobileProvider, setMobileProvider] = useState<'MTN' | 'Vodafone' | 'AirtelTigo'>('MTN')
+  const [mobileProvider, setMobileProvider] = useState<'MTN' | 'Vodafone' | 'Telecel' | 'AirtelTigo'>('MTN')
   const [mobileNumber, setMobileNumber] = useState('')
   const [bankName, setBankName] = useState('')
   const [bankAccountName, setBankAccountName] = useState('')
@@ -264,7 +264,7 @@ export default function SettlementsPage() {
                   {settlements?.payoutAccount?.payoutMethod === 'mobile_money' ? (
                     <>
                       <p className="text-sm font-medium text-foreground">
-                        {settlements.payoutAccount.mobileMoneyProvider} Mobile Money
+                        {(settlements.payoutAccount.mobileMoneyProvider === 'Vodafone' ? 'Telecel' : settlements.payoutAccount.mobileMoneyProvider)} Mobile Money
                       </p>
                       <p className="text-xs text-muted-foreground">
                         {settlements.payoutAccount.mobileMoneyNumber}
@@ -325,7 +325,7 @@ export default function SettlementsPage() {
                       Provider
                     </label>
                     <div className="flex gap-2">
-                      {(['MTN', 'Vodafone', 'AirtelTigo'] as const).map((p) => (
+                      {(['MTN', 'Telecel', 'AirtelTigo'] as const).map((p) => (
                         <button
                           key={p}
                           onClick={() => setMobileProvider(p)}
