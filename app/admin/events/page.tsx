@@ -27,6 +27,7 @@ interface Event {
   votePrice: string
   currency: string
   rejectionReason: string | null
+  totalVotes: number
   organizer: {
     name: string
     organizationName: string | null
@@ -235,6 +236,12 @@ export default function AdminEventsPage() {
                       </span>
                       <span className="text-muted-foreground">
                         {event.currency} {Number(event.votePrice).toFixed(2)}/vote
+                      </span>
+                      <span className="font-medium text-foreground">
+                        {event.totalVotes.toLocaleString()} votes
+                      </span>
+                      <span className="text-muted-foreground">
+                        {event._count.payments} transactions
                       </span>
                     </div>
 

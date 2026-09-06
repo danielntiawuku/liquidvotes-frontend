@@ -28,6 +28,7 @@ interface Event {
   endDate: string
   votePrice: string
   revenue: number
+  totalVotes: number
   categoriesCount: number
   nomineesCount: number
   showLiveResults: 'full' | 'participants_only' | 'hidden'
@@ -289,12 +290,11 @@ export default function OrganizerDashboardPage() {
                           </button>
                         ))}
                       </div>
-                    </div>
-                    <div className="text-right hidden sm:block">
+                    </div>                      <div className="text-right hidden sm:block">
                       <p className="text-sm font-bold text-foreground">
-                        GHS {event.revenue.toFixed(2)}
+                        {event.totalVotes.toLocaleString()} votes
                       </p>
-                      <p className="text-xs text-muted-foreground">revenue</p>
+                      <p className="text-xs text-muted-foreground">GHS {event.revenue.toFixed(2)} revenue</p>
                     </div>
                     <div className="flex gap-2">
                       <Link href={`/organizer/events/${event.id}`}>

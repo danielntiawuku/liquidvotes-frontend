@@ -16,6 +16,17 @@ import {
   Wallet,
 } from 'lucide-react'
 
+interface EventBreakdown {
+  id: string
+  name: string
+  status: string
+  totalVotes: number
+  totalRevenue: number
+  totalPlatformFees: number
+  transactionCount: number
+  organizer: string
+}
+
 interface Dashboard {
   totalOrganizations: number
   totalVoters: number
@@ -27,6 +38,7 @@ interface Dashboard {
   pendingTickets: number
   pendingWithdrawals?: number
   pendingWithdrawalAmount?: number
+  eventBreakdown?: EventBreakdown[]
 }
 
 export default function AdminDashboardPage() {
@@ -146,6 +158,53 @@ export default function AdminDashboardPage() {
           
         ))}
       </div>
+
+      {/* Event Breakdown */}
+      {dashboard?.eventBreakdown && dashboard.eventBreakdown.length > 0 && (
+        <div className="mb-10">
+          <h2 className="text-xl font-bold text-foreground mb-4">Per-Event Breakdown</h2>
+          <Card className="border-border/60">
+            <CardContent className="p-0">
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-border/60">
+                      <th className="text-left p-4 font-medium text-muted-foreground">Event</th>
+                      <th className="text-left p-4 font-medium text-muted-foreground">Organizer</th>
+                      <th className="text-left p-4 font-medium text-muted-foreground">Status</th>
+                      <th className="text-right p-4 font-medium text-muted-foreground">Votes</th>
+                      <th className="text-right p-4 font-medium text-muted-foreground">Revenue</th>
+                      <th className="text-right p-4 font-medium text-muted-foreground">Platform Fees</th>
+                      <th className="text-right p-4 font-medium text-muted-foreground">Transactions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {dashboard.eventBreakdown.map((event) => (
+                      <tr key={event.id} className="border-b border-border/30 last:border-0 hover:bg-muted/30">
+                        <td className="p-4 font-medium text-foreground">{event.name}</td>
+                        <td className="p-4 text-muted-foreground">{event.organizer}</td>
+                        <td className="p-4">
+                          <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium ${
+                            event.status === 'published' ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400'
+                            : event.status === 'closed' ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400'
+                            : 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-400'
+                          }`}>
+                            {event.status}
+                          </span>
+                        </td>
+                        <td className="p-4 text-right font-bold text-foreground">{event.totalVotes.toLocaleString()}</td>
+                        <td className="p-4 text-right font-medium text-foreground">GHS {event.totalRevenue.toFixed(2)}</td>
+                        <td className="p-4 text-right text-muted-foreground">GHS {event.totalPlatformFees.toFixed(2)}</td>
+                        <td className="p-4 text-right text-muted-foreground">{event.transactionCount}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
 
       {/* Quick links */}
       <div className="grid md:grid-cols-2 xl:grid-cols-4 gap-4">
