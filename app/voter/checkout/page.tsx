@@ -81,7 +81,7 @@ function CheckoutContent() {
       window.location.href = response.data.authorizationUrl
     } catch (err: any) {
       const msg = err?.response?.data?.message || ''
-      if (msg.includes('too many unpaid') || msg.includes('Minimum vote amount')) {
+      if (msg.includes('too many unpaid')) {
         setError(msg)
       } else {
         setError(
