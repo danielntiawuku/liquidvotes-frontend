@@ -80,7 +80,14 @@ function CheckoutContent() {
 
       window.location.href = response.data.authorizationUrl
     } catch (err: any) {
-      setError(err?.response?.data?.message || 'Payment failed. Please try again.')
+      const msg = err?.response?.data?.message || ''
+      if (msg.includes('too many unpaid') || msg.includes('Minimum vote amount')) {
+        setError(msg)
+      } else {
+        setError(
+          'Payment could not be started. Please try again in a moment. If the error persists, wait a few minutes before retrying — multiple rapid attempts may be blocked by the payment provider.'
+        )
+      }
     } finally {
       setPaying(false)
     }
@@ -213,6 +220,9 @@ function CheckoutContent() {
 
       <p className="text-xs text-center text-muted-foreground">
         Secured by Paystack · Your vote is anonymous
+      </p>
+      <p className="text-xs text-center text-muted-foreground">
+        If your payment fails, please wait a few minutes before trying again. Multiple rapid attempts may cause your card to be temporarily blocked by the payment provider.
       </p>
     </div>
   )

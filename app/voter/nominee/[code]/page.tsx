@@ -116,7 +116,14 @@ export default function NomineePage({
 
       window.location.href = response.data.authorizationUrl
     } catch (err: any) {
-      setFormError(err?.response?.data?.message || 'Something went wrong. Please try again.')
+      const msg = err?.response?.data?.message || ''
+      if (msg.includes('too many unpaid') || msg.includes('Minimum vote amount')) {
+        setFormError(msg)
+      } else {
+        setFormError(
+          'Payment could not be started. Please try again in a moment. If the error persists, wait a few minutes before retrying — multiple rapid attempts may be blocked by the payment provider.'
+        )
+      }
     } finally {
       setPaying(false)
     }

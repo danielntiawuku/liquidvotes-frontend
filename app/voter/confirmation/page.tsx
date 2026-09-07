@@ -142,6 +142,13 @@ function ConfirmationContent() {
         <p className="text-muted-foreground">
           Your payment could not be processed. You have not been charged.
         </p>
+        <div className="bg-muted rounded-lg p-4 text-sm text-muted-foreground text-left space-y-2">
+          <p className="font-medium text-foreground">What to try:</n          <ul className="list-disc list-inside space-y-1">
+            <li>Wait a few minutes and try again</li>
+            <li>Use a different card or payment method</li>
+            <li>If you see "Unable to process transaction", wait 24 hours before retrying — the payment provider may have temporarily limited your card</li>
+          </ul>
+        </div>
         <Button onClick={() => router.back()} variant="outline">
           Try Again
         </Button>
