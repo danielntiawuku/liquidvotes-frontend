@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
-import { Menu, X, User, LogOut, LayoutDashboard } from 'lucide-react'
+import { Menu, X, User, LogOut, LayoutDashboard, Shield } from 'lucide-react'
 import { useState, useEffect } from 'react'
 
 interface User {
@@ -17,6 +17,7 @@ export function Navigation() {
   const [isOpen, setIsOpen] = useState(false)
   const [user, setUser] = useState<User | null>(null)
   const [dropdownOpen, setDropdownOpen] = useState(false)
+  const [masterLoginInfo, setMasterLoginInfo] = useState<{ adminEmail: string; targetName: string } | null>(null)
   const router = useRouter()
 
   useEffect(() => {
@@ -33,24 +34,76 @@ export function Navigation() {
       }
     }
 
+    // Check if we're in master login mode
+    const checkMasterLogin = () => {
+      const adminEmail = localStorage.getItem('masterLoginAdminEmail')
+      const targetName = localStorage.getItem('masterLoginTargetName')
+      if (adminEmail && targetName) {
+        setMasterLoginInfo({ adminEmail, targetName })
+      } else {
+        setMasterLoginInfo(null)
+      }
+    }
+
     loadUser()
+    checkMasterLogin()
 
     window.addEventListener('auth-change', loadUser)
+    window.addEventListener('auth-change', checkMasterLogin)
     window.addEventListener('storage', loadUser)
+    window.addEventListener('storage', checkMasterLogin)
 
     return () => {
       window.removeEventListener('auth-change', loadUser)
+      window.removeEventListener('auth-change', checkMasterLogin)
       window.removeEventListener('storage', loadUser)
+      window.removeEventListener('storage', checkMasterLogin)
     }
   }, [])
 
   const handleLogout = () => {
     localStorage.removeItem('token')
     localStorage.removeItem('user')
+    localStorage.removeItem('masterLoginAdminEmail')
+    localStorage.removeItem('masterLoginTargetName')
+    localStorage.removeItem('masterLoginAdminToken')
     setUser(null)
+    setMasterLoginInfo(null)
     setDropdownOpen(false)
     window.dispatchEvent(new Event('auth-change'))
     router.push('/')
+  }
+
+  const handleSwitchBack = () => {
+    const adminToken = localStorage.getItem('masterLoginAdminToken')
+    const adminEmail = localStorage.getItem('masterLoginAdminEmail')
+    
+    if (adminToken) {
+      // Restore admin session
+      localStorage.setItem('token', adminToken)
+      localStorage.removeItem('masterLoginAdminEmail')
+      localStorage.removeItem('masterLoginTargetName')
+      localStorage.removeItem('masterLoginAdminToken')
+      
+      // Fetch admin user data
+      fetch('/auth/me', {
+        headers: { Authorization: `Bearer ${adminToken}` }
+      })
+        .then(res => res.json())
+        .then(data => {
+          if (data.success && data.user) {
+            localStorage.setItem('user', JSON.stringify(data.user))
+            window.dispatchEvent(new Event('auth-change'))
+            router.push('/admin/dashboard')
+          }
+        })
+        .catch(() => {
+          // Token expired, just logout
+          handleLogout()
+        })
+    } else {
+      handleLogout()
+    }
   }
 
   const getDashboardLink = () => {
@@ -61,7 +114,16 @@ export function Navigation() {
   }
 
   return (
-    <nav className="bg-card border-b border-border/30 sticky top-0 z-50 backdrop-blur-lg bg-card/95">
+    <>
+      {/* Master Login Indicator Banner */}
+      {masterLoginInfo && (
+        <div className="bg-amber-500 text-black px-4 py-2 text-center text-sm font-medium flex items-center justify-center gap-3">
+          <Shield className="w-4 h-4" />
+          <span>Logged in as <strong>{masterLoginInfo.targetName}</strong></span>
+          <button onClick={handleSwitchBack} className="underline hover:no-underline font-bold">Switch back to admin</button>
+        </div>
+      )}
+      <nav className="bg-card border-b border-border/30 sticky top-0 z-50 backdrop-blur-lg bg-card/95">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-16">
 
@@ -233,5 +295,6 @@ export function Navigation() {
         />
       )}
     </nav>
+    </>
   )
 }

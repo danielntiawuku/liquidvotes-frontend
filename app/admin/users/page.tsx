@@ -1,13 +1,14 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { adminApi } from '@/lib/api'
 import { useWarmUp } from '@/lib/hooks'
-import { Search, Loader2, Trash2, UserCircle } from 'lucide-react'
+import { Search, Loader2, Trash2, UserCircle, LogIn } from 'lucide-react'
 
 interface User {
   id: string
@@ -33,6 +34,8 @@ export default function AdminUsersPage() {
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<'all' | 'voter' | 'organizer' | 'admin'>('all')
   const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [loggingInId, setLoggingInId] = useState<string | null>(null)
+  const router = useRouter()
 
   // Warm up the backend so the users list request finds a warm server.
   useWarmUp()
@@ -62,6 +65,43 @@ export default function AdminUsersPage() {
       alert(err?.response?.data?.message || 'Failed to delete user.')
     } finally {
       setDeletingId(null)
+    }
+  }
+
+  const handleLoginAs = async (id: string, name: string, role: string) => {
+    if (!confirm(`Login as "${name}" (${role})? You will be redirected to their dashboard.`)) return
+    setLoggingInId(id)
+    try {
+      // Save admin token before switching
+      const adminToken = localStorage.getItem('token')
+      
+      const response = await adminApi.loginAsUser(id)
+      const { token, user } = response.data
+      
+      // Store the master login info so navigation can show the switch-back banner
+      localStorage.setItem('masterLoginAdminEmail', user.email)
+      localStorage.setItem('masterLoginTargetName', name)
+      if (adminToken) localStorage.setItem('masterLoginAdminToken', adminToken)
+      
+      // Store the token and user data
+      localStorage.setItem('token', token)
+      localStorage.setItem('user', JSON.stringify(user))
+      
+      // Dispatch auth event for navigation to update
+      window.dispatchEvent(new Event('auth-change'))
+      
+      // Redirect to the appropriate dashboard based on role
+      if (user.role === 'admin') {
+        router.push('/admin/dashboard')
+      } else if (user.role === 'organizer') {
+        router.push('/organizer/dashboard')
+      } else {
+        router.push('/voter/dashboard')
+      }
+    } catch (err: any) {
+      alert(err?.response?.data?.message || 'Failed to login as user.')
+    } finally {
+      setLoggingInId(null)
     }
   }
 
@@ -203,19 +243,37 @@ export default function AdminUsersPage() {
                       {new Date(user.createdAt).toLocaleDateString()}
                     </td>
                     <td className="py-3 px-4">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-destructive hover:text-destructive"
-                        onClick={() => handleDelete(user.id, user.name)}
-                        disabled={deletingId === user.id}
-                      >
-                        {deletingId === user.id ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        ) : (
-                          <Trash2 className="w-3.5 h-3.5" />
+                      <div className="flex items-center gap-1">
+                        {user.role !== 'admin' && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 text-primary hover:text-primary hover:bg-primary/10"
+                            onClick={() => handleLoginAs(user.id, user.name, user.role)}
+                            disabled={loggingInId === user.id}
+                            title="Login as this user"
+                          >
+                            {loggingInId === user.id ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <LogIn className="w-3.5 h-3.5" />
+                            )}
+                          </Button>
                         )}
-                      </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-destructive hover:text-destructive"
+                          onClick={() => handleDelete(user.id, user.name)}
+                          disabled={deletingId === user.id}
+                        >
+                          {deletingId === user.id ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Trash2 className="w-3.5 h-3.5" />
+                          )}
+                        </Button>
+                      </div>
                     </td>
                   </tr>
                 ))}
