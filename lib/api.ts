@@ -203,6 +203,7 @@ export const paymentsApi = {
     quantity: number
     email?: string
     phone?: string
+    bulkTierId?: string
   }) => api.post('/payments/initiate', data),
 
   verify: (reference: string) =>
@@ -245,6 +246,24 @@ export const organizerApi = {
 
   updateProfile: (data: object) =>
     api.put('/organizer/profile', data),
+
+  // Bulk Tiers
+  getBulkTiers: (eventId: string) =>
+    api.get(`/events/${eventId}/bulk-tiers`),
+
+  createBulkTier: (eventId: string, data: {
+    amount: number
+    votes: number
+    label?: string
+    startsAt?: string
+    endsAt?: string
+  }) => api.post(`/events/${eventId}/bulk-tiers`, data),
+
+  updateBulkTier: (eventId: string, tierId: string, data: object) =>
+    api.put(`/events/${eventId}/bulk-tiers/${tierId}`, data),
+
+  deleteBulkTier: (eventId: string, tierId: string) =>
+    api.delete(`/events/${eventId}/bulk-tiers/${tierId}`),
 }
 
 // ============================================

@@ -25,6 +25,7 @@ import {
   AlertCircle,
   Eye,
   Check,
+  Zap,
 } from 'lucide-react'
 
 interface Nominee {
@@ -263,6 +264,12 @@ export default function EventPage({
             <Button variant="outline" className="gap-2 rounded-lg">
               <BarChart3 className="w-4 h-4" />
               Analytics
+            </Button>
+          </Link>
+          <Link href={`/organizer/events/${event.id}/bulk-tiers`}>
+            <Button variant="outline" className="gap-2 rounded-lg">
+              <Zap className="w-4 h-4" />
+              Bulk Tiers
             </Button>
           </Link>
           {event.status === 'draft' && (

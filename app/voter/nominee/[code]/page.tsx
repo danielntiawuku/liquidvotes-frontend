@@ -8,7 +8,16 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { nomineesApi, paymentsApi } from '@/lib/api'
 import { useWarmUp } from '@/lib/hooks'
-import { ArrowLeft, Loader2, Trophy, Calendar, Minus, Plus, Lock, CheckCircle2 } from 'lucide-react'
+import { ArrowLeft, Loader2, Trophy, Calendar, Minus, Plus, Lock, CheckCircle2, Check } from 'lucide-react'
+
+interface BulkTier {
+  id: string
+  amount: string
+  votes: number
+  label: string | null
+  startsAt: string | null
+  endsAt: string | null
+}
 
 interface Nominee {
   id: string
@@ -49,6 +58,8 @@ export default function NomineePage({
 
   const [nominee, setNominee] = useState<Nominee | null>(null)
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([])
+  const [bulkTiers, setBulkTiers] = useState<BulkTier[]>([])
+  const [selectedTierId, setSelectedTierId] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -70,7 +81,9 @@ export default function NomineePage({
       try {
         const nomineeResponse = await nomineesApi.getByCode(code)
         const fetchedNominee = nomineeResponse.data.nominee
+        const fetchedBulkTiers = nomineeResponse.data.bulkTiers || []
         setNominee(fetchedNominee)
+        setBulkTiers(fetchedBulkTiers)
         setResultsVisibility(fetchedNominee.category.event.showLiveResults || 'full')
 
         // Live leaderboard is only needed while voting is open — closed events
@@ -95,7 +108,12 @@ export default function NomineePage({
   }, [code])
 
   const votePrice = nominee ? Number(nominee.category.event.votePrice) : 0
-  const total = votePrice * quantity
+
+  // Determine the active tier (if any) and compute total
+  const activeTier = bulkTiers.find((t) => t.id === selectedTierId)
+  const isUsingBulk = !!activeTier
+  const total = isUsingBulk ? Number(activeTier.amount) : votePrice * quantity
+  const effectiveVotes = isUsingBulk ? activeTier.votes : quantity
 
   const handleVote = async () => {
     if (!name.trim()) {
@@ -110,8 +128,9 @@ export default function NomineePage({
     try {
       const response = await paymentsApi.initiate({
         nomineeId: nominee.id,
-        quantity,
+        quantity: effectiveVotes,
         email: email.trim() || undefined,
+        ...(isUsingBulk ? { bulkTierId: activeTier.id } : {}),
       })
 
       window.location.href = response.data.authorizationUrl
@@ -402,57 +421,142 @@ export default function NomineePage({
               />
             </div>
 
-            <div>
-              <label className="block text-sm font-medium text-foreground mb-1">
-                Number of votes ({event.currency} {votePrice.toFixed(2)} per vote)
-              </label>
-              <div className="flex items-center gap-3">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                  disabled={quantity <= 1}
-                >
-                  <Minus className="w-4 h-4" />
-                </Button>
-                <Input
-                  type="number"
-                  min={1}
-                  max={10000}
-                  value={quantity}
-                  onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))}
-                  className="text-center"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  onClick={() => setQuantity((q) => Math.min(10000, q + 1))}
-                >
-                  <Plus className="w-4 h-4" />
-                </Button>
+            {/* Bulk Tiers */}
+            {bulkTiers.length > 0 && (
+              <div>
+                <label className="block text-sm font-medium text-foreground mb-2">
+                  🔥 Bulk Pricing <span className="text-muted-foreground font-normal">— limited-time deals</span>
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {bulkTiers.map((tier) => {
+                    const isSelected = selectedTierId === tier.id
+                    const costPerVote = Number(tier.amount) / tier.votes
+                    return (
+                      <button
+                        key={tier.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedTierId(isSelected ? null : tier.id)
+                          setFormError('')
+                        }}
+                        className={`relative p-3 rounded-xl border text-left transition-all ${
+                          isSelected
+                            ? 'border-secondary bg-secondary/5 ring-2 ring-secondary/30 shadow-md'
+                            : 'border-border hover:border-secondary/40 bg-card hover:shadow-sm'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="text-lg font-bold text-foreground">
+                            {event.currency} {Number(tier.amount).toFixed(2)}
+                          </span>
+                          {isSelected && (
+                            <span className="w-5 h-5 rounded-full bg-secondary flex items-center justify-center">
+                              <Check className="w-3 h-3 text-white" />
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-sm font-semibold text-secondary">
+                          {tier.votes} votes
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          {costPerVote.toFixed(2)} GHp per vote
+                        </p>
+                        {tier.startsAt && (
+                          <p className="text-[10px] text-muted-foreground mt-1">
+                            Starts {new Date(tier.startsAt).toLocaleDateString()}
+                          </p>
+                        )}
+                      </button>
+                    )
+                  })}
+                </div>
               </div>
-              <div className="flex gap-2 flex-wrap mt-2">
-                {[10, 50, 100, 500].map((q) => (
+            )}
+
+            {/* Normal quantity selector — only show when no bulk tier is selected */}
+            {!isUsingBulk && (
+              <div>
+                <label className="block text-sm font-medium text-foreground mb-1">
+                  Number of votes ({event.currency} {votePrice.toFixed(2)} per vote)
+                </label>
+                <div className="flex items-center gap-3">
                   <Button
-                    key={q}
                     type="button"
-                    variant={quantity === q ? 'default' : 'outline'}
-                    size="sm"
-                    onClick={() => setQuantity(q)}
+                    variant="outline"
+                    size="icon"
+                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                    disabled={quantity <= 1}
                   >
-                    {q}
+                    <Minus className="w-4 h-4" />
                   </Button>
-                ))}
+                  <Input
+                    type="number"
+                    min={1}
+                    max={10000}
+                    value={quantity}
+                    onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))}
+                    className="text-center"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    onClick={() => setQuantity((q) => Math.min(10000, q + 1))}
+                  >
+                    <Plus className="w-4 h-4" />
+                  </Button>
+                </div>
+                <div className="flex gap-2 flex-wrap mt-2">
+                  {[10, 50, 100, 500].map((q) => (
+                    <Button
+                      key={q}
+                      type="button"
+                      variant={quantity === q ? 'default' : 'outline'}
+                      size="sm"
+                      onClick={() => setQuantity(q)}
+                    >
+                      {q}
+                    </Button>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
+
+            {/* Selected bulk tier indicator */}
+            {isUsingBulk && (
+              <div className="flex items-center justify-between p-3 rounded-lg bg-secondary/5 border border-secondary/20">
+                <div>
+                  <p className="text-sm font-medium text-foreground">
+                    {activeTier.label || `${Number(activeTier.amount)} GHS = ${activeTier.votes} votes`}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Tap a different tier or deselect to use normal pricing
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedTierId(null)}
+                  className="text-xs text-secondary hover:underline font-medium"
+                >
+                  Use normal price
+                </button>
+              </div>
+            )}
 
             <div className="flex items-center justify-between p-4 bg-muted rounded-lg">
-              <p className="text-sm font-medium text-foreground">Total Amount</p>
-              <p className="text-2xl font-bold text-primary">
-                {event.currency} {total.toFixed(2)}
+              <p className="text-sm font-medium text-foreground">
+                {isUsingBulk ? `${effectiveVotes} votes` : 'Total Amount'}
               </p>
+              <div className="text-right">
+                <p className="text-2xl font-bold text-primary">
+                  {event.currency} {total.toFixed(2)}
+                </p>
+                {isUsingBulk && (
+                  <p className="text-xs text-secondary font-medium">
+                    You get {effectiveVotes} votes!
+                  </p>
+                )}
+              </div>
             </div>
 
             {formError && (
