@@ -16,6 +16,7 @@ import {
   XCircle,
   Clock,
   AlertCircle,
+  FileText,
 } from 'lucide-react'
 
 interface Event {
@@ -254,6 +255,17 @@ export default function AdminEventsPage() {
                   </div>
 
                   {/* Actions */}
+                  <div className="flex flex-col gap-2 flex-shrink-0 w-full sm:w-auto">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="gap-2 rounded-lg"
+                      onClick={() => (window.location.href = `/admin/events/${event.id}/invoice`)}
+                    >
+                      <FileText className="w-3.5 h-3.5" />
+                      Invoice
+                    </Button>
+                  </div>
                   {event.status === 'pending_review' && (
                     <div className="flex flex-col gap-2 flex-shrink-0 w-full sm:w-auto">
                       <Button

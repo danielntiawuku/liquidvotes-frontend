@@ -333,6 +333,9 @@ export const adminApi = {
   getAuditLogs: () =>
     api.get('/admin/audit-logs'),
 
+  getEventInvoice: (eventId: string) =>
+    api.get(`/admin/events/${eventId}/invoice`),
+
   loginAsUser: (id: string) =>
     api.post(`/admin/users/${id}/login-as`),
 }
