@@ -49,21 +49,22 @@ function ConfirmationContent() {
   const MAX_POLL_ATTEMPTS = 6
 
   // Returns true when the payment is still pending and we should keep checking.
-  const verifyPayment = useCallback(async () => {
+  // Poll uses DB-only status endpoint (no Paystack API call per poll). We call
+  // verify() once as a fallback when still pending after polling window.
+  const checkPayment = useCallback(async () => {
     if (!reference) return false
     try {
-      const verifyResponse = await paymentsApi.verify(reference)
-      setStatus(verifyResponse.data.status)
+      const statusResponse = await paymentsApi.getStatus(reference)
+      const nextStatus = statusResponse.data.status
+      setStatus(nextStatus)
 
-      if (verifyResponse.data.status === 'success') {
+      if (nextStatus === 'success') {
         const receiptResponse = await paymentsApi.getReceipt(reference)
         setReceipt(receiptResponse.data.payment)
         return false
       }
 
-      // 'pending' (delayed MoMo/bank/other channels) → keep polling; anything
-      // else (abandoned, failed, …) is a failure for display purposes.
-      if (verifyResponse.data.status === 'pending') return true
+      if (nextStatus === 'pending') return true
       setStatus('failed')
       return false
     } catch {
@@ -82,11 +83,24 @@ function ConfirmationContent() {
     let attempts = 0
 
     const poll = async () => {
-      const shouldRetry = await verifyPayment()
+      const shouldRetry = await checkPayment()
       if (cancelled) return
       if (shouldRetry && attempts < MAX_POLL_ATTEMPTS) {
         attempts += 1
         setTimeout(poll, 5000)
+      } else if (shouldRetry) {
+        // Final fallback: one Paystack verify after DB polling window.
+        try {
+          const verifyResponse = await paymentsApi.verify(reference)
+          setStatus(verifyResponse.data.status)
+          if (verifyResponse.data.status === 'success') {
+            const receiptResponse = await paymentsApi.getReceipt(reference)
+            setReceipt(receiptResponse.data.payment)
+          }
+        } catch {
+          // keep pending/failed state from status check
+        }
+        if (!cancelled) setLoading(false)
       } else {
         setLoading(false)
       }
@@ -97,12 +111,22 @@ function ConfirmationContent() {
     return () => {
       cancelled = true
     }
-  }, [reference, router, verifyPayment])
+  }, [reference, router, checkPayment])
 
   const handleCheckAgain = async () => {
     setLoading(true)
-    await verifyPayment()
-    setLoading(false)
+    try {
+      const verifyResponse = await paymentsApi.verify(reference!)
+      setStatus(verifyResponse.data.status)
+      if (verifyResponse.data.status === 'success') {
+        const receiptResponse = await paymentsApi.getReceipt(reference!)
+        setReceipt(receiptResponse.data.payment)
+      }
+    } catch {
+      setStatus('failed')
+    } finally {
+      setLoading(false)
+    }
   }
 
   if (loading) {

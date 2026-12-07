@@ -1,13 +1,10 @@
-import { useEffect } from 'react'
-import { warmUpBackend } from './api'
-
 /**
- * Fires a single silent /health ping to the backend on mount so a sleeping
- * Render free instance has time to cold-start before the page's real API
- * calls arrive. Errors are swallowed — it can never affect the UI.
+ * Legacy warm-up hook.
  *
- * Usage: `useWarmUp()` — one line, no extra imports.
+ * Phase 1 cost-control: disabled on paid/always-on Render to avoid an extra
+ * request on every page navigation. Keep the export so existing pages don't
+ * need churn; it is intentionally a no-op.
  */
 export function useWarmUp() {
-  useEffect(warmUpBackend, [])
+  // no-op
 }

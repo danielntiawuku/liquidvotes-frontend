@@ -206,6 +206,11 @@ export const paymentsApi = {
     bulkTierId?: string
   }) => api.post('/payments/initiate', data),
 
+  // DB-only status check (no Paystack call). Use for polling.
+  getStatus: (reference: string) =>
+    api.get(`/payments/status/${reference}`),
+
+  // Calls Paystack verify; use as explicit confirmation/fallback.
   verify: (reference: string) =>
     api.get(`/payments/verify/${reference}`),
 
